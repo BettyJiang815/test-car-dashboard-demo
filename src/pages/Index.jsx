@@ -133,7 +133,7 @@ const KpiCard = ({ icon: Icon, label, value, unit, sub, accent }) => (
   </Card>
 );
 
-const MetricPanel = ({ icon: Icon, title, desc, series, dataKey, unit, color, total, stats, link }) => (
+const MetricPanel = ({ icon: Icon, title, desc, series, dataKey, unit, color, total, stats, link, scope }) => (
   <Card className="rounded-2xl border-slate-200/80 bg-white p-5">
     <SectionTitle
       icon={Icon}
@@ -141,7 +141,15 @@ const MetricPanel = ({ icon: Icon, title, desc, series, dataKey, unit, color, to
       desc={desc}
       right={
         <div className="flex items-center gap-2.5">
-          <span className="text-xs text-slate-400 tabular-nums">{total}</span>
+          {scope ? (
+            <span
+              title={scope.title}
+              className="inline-flex items-center gap-1 max-w-[220px] truncate rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-500"
+            >
+              <CarFront className="h-2.5 w-2.5 shrink-0" />
+              <span className="truncate">{scope.text}</span>
+            </span>
+          ) : null}
           {link ? (
             <a
               href={link.href}
@@ -174,7 +182,13 @@ const MetricPanel = ({ icon: Icon, title, desc, series, dataKey, unit, color, to
         </BarChart>
       </ResponsiveContainer>
     </div>
-    <div className="mt-3 pt-3 border-t border-slate-100 grid grid-cols-3 gap-2">
+    <div className="mt-3 pt-3 border-t border-slate-100 grid grid-cols-4 gap-2">
+      {total ? (
+        <div className="text-center">
+          <div className="text-[10px] text-slate-400">累计</div>
+          <div className="text-sm font-semibold tabular-nums text-slate-800 mt-0.5">{total}</div>
+        </div>
+      ) : null}
       {stats.map((s) => (
         <div key={s.label} className="text-center">
           <div className="text-[10px] text-slate-400">{s.label}</div>
@@ -230,6 +244,19 @@ const Index = () => {
 
   const viewDates = useMemo(() => dateRange(startDate, endDate), [startDate, endDate]);
   const spanDays = viewDates.length;
+
+  // 图表口径范围：说清楚当前统计的是哪几台车
+  const scope = useMemo(() => {
+    const n = visibleCars.length;
+    const tags = [];
+    if (typeFilter !== "all") tags.push(typeFilter);
+    if (cityFilter !== "all") tags.push(cityFilter);
+    const full = `共 ${n} 台：${visibleCars.join("、")}`;
+    if (n >= CARS.length) return { text: `全部 ${n} 台车`, title: full };
+    if (n === 1) return { text: visibleCars[0], title: full };
+    if (n <= 3) return { text: visibleCars.join("、"), title: full };
+    return { text: `${tags.length ? `${tags.join(" · ")} · ` : ""}${n} 台车`, title: full };
+  }, [visibleCars, typeFilter, cityFilter]);
 
   const rows = useMemo(
     () => DAILY.filter((r) => visibleCars.includes(r.car) && r.date >= startDate && r.date <= endDate),
@@ -492,12 +519,13 @@ const Index = () => {
           <MetricPanel
             icon={Route}
             title="每日无图里程"
-            desc="RS 路由中 MAPLESS_WITH_SD_DATA 段长度合计，单位 km"
+            desc="MAPLESS_WITH_SD_DATA 段折线长度合计"
             series={series}
             dataKey="sdKm"
             unit=" km"
             color={BLUE}
-            total={`累计 ${allKpi.sdKm} km`}
+            scope={scope}
+            total={`${allKpi.sdKm} km`}
             stats={[
               { label: "日均", value: `${round1(allKpi.sdKm / activeDays)} km` },
               { label: "趟均", value: `${allKpi.sdKmPerTask} km` },
@@ -508,12 +536,13 @@ const Index = () => {
           <MetricPanel
             icon={MapPin}
             title="每日无图点位"
-            desc="终点落在无图段的去重站点数（按车按天）"
+            desc="终点落无图段的去重站点（按车按天）"
             series={series}
             dataKey="sdPoints"
             unit=" 个"
             color={MAIN}
-            total={`累计 ${allKpi.sdPoints} 个`}
+            scope={scope}
+            total={`${allKpi.sdPoints} 个`}
             stats={[
               { label: "日均", value: `${round1(allKpi.sdPoints / activeDays)} 个` },
               { label: "车均", value: `${visibleCars.length ? round1(allKpi.sdPoints / visibleCars.length) : 0} 个` },
@@ -543,11 +572,20 @@ const Index = () => {
                 <SectionTitle
                   icon={TrendingUp}
                   title="每日运行时长趋势"
-                  desc="全网测试车合计，单位：小时"
+                  desc="筛选范围内合计，单位：小时"
                   right={
-                    <span className="text-xs text-slate-400">
-                      累计 {totalHours} h · 日均 {toHours(allKpi.minutes / spanDays)} h
-                    </span>
+                    <div className="flex items-center gap-2.5">
+                      <span
+                        title={scope.title}
+                        className="inline-flex items-center gap-1 max-w-[220px] truncate rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-500"
+                      >
+                        <CarFront className="h-2.5 w-2.5 shrink-0" />
+                        <span className="truncate">{scope.text}</span>
+                      </span>
+                      <span className="text-xs text-slate-400 tabular-nums">
+                        累计 {totalHours} h · 日均 {toHours(allKpi.minutes / spanDays)} h
+                      </span>
+                    </div>
                   }
                 />
                 <div className="h-[248px]">
