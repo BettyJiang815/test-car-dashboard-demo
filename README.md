@@ -3,6 +3,8 @@
 > 面向无人配送测试车队的每日运行看板：**里程、作业点次、任务数、运行时长、首末单时刻**。
 > 支持日期区间筛选、单车钻取、多维排名、趋势对比、车×日热力矩阵，以及一键跳转原始任务核对。
 
+**🔗 在线预览**：[bettyjiang815.github.io/test-car-dashboard-demo](https://bettyjiang815.github.io/test-car-dashboard-demo/)
+
 React 18 + Vite 5 + TailwindCSS + shadcn/ui + Recharts，纯前端静态数据快照，`npm run dev` 即可跑。
 
 ![React](https://img.shields.io/badge/React-18-149ECA?logo=react&logoColor=white)
