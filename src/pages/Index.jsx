@@ -3,6 +3,7 @@ import {
   Activity,
   CalendarDays,
   CarFront,
+  ChevronDown,
   Clock3,
   ExternalLink,
   Gauge,
@@ -87,6 +88,28 @@ const SectionTitle = ({ icon: Icon, title, desc, right }) => (
     </div>
     {right}
   </div>
+);
+
+/** 原生下拉筛选：点开即选 */
+const SelectFilter = ({ label, value, onChange, options, accent }) => (
+  <label className="relative inline-flex items-center gap-1.5 rounded-xl bg-white border border-slate-200 pl-3 pr-6 py-1.5 text-xs hover:border-slate-300 transition-colors">
+    <span className="text-slate-400">{label}</span>
+    <select
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      className={cn(
+        "appearance-none bg-transparent outline-none cursor-pointer font-medium",
+        accent ? "text-[#1B8354]" : "text-slate-700",
+      )}
+    >
+      {options.map((o) => (
+        <option key={o.k} value={o.k}>
+          {o.t}
+        </option>
+      ))}
+    </select>
+    <ChevronDown className="pointer-events-none absolute right-1.5 h-3.5 w-3.5 text-slate-400" />
+  </label>
 );
 
 const KpiCard = ({ icon: Icon, label, value, unit, sub, accent }) => (
@@ -294,99 +317,12 @@ const Index = () => {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-white border border-slate-200 px-3 py-1.5">
-              <CalendarDays className="h-3.5 w-3.5 text-slate-400" />
-              <input
-                type="date"
-                value={startDate}
-                min={META.range.start}
-                max={endDate}
-                onChange={(e) => e.target.value && setStartDate(e.target.value)}
-                className="bg-transparent outline-none text-xs text-slate-700 tabular-nums"
-              />
-              <span className="text-slate-300">~</span>
-              <input
-                type="date"
-                value={endDate}
-                min={startDate}
-                max={META.range.end}
-                onChange={(e) => e.target.value && setEndDate(e.target.value)}
-                className="bg-transparent outline-none text-xs text-slate-700 tabular-nums"
-              />
-            </div>
-            <div className="inline-flex items-center gap-0.5 rounded-full bg-white border border-slate-200 p-0.5">
-              {DATE_SHORTCUTS.map((s) => (
-                <button
-                  key={s.k}
-                  onClick={() => {
-                    setEndDate(META.range.end);
-                    setStartDate(s.days ? shiftDate(META.range.end, -(s.days - 1)) : META.range.start);
-                  }}
-                  className="px-2.5 py-1 rounded-full text-[11px] text-slate-600 hover:bg-slate-100"
-                >
-                  {s.t}
-                </button>
-              ))}
-            </div>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white border border-slate-200 px-3 py-1.5">
               <span className="h-1.5 w-1.5 rounded-full bg-[#12B76A]" />
               数据更新 {META.generatedAt}
             </span>
           </div>
         </header>
-
-        {/* 筛选 */}
-        <div className="space-y-2.5 mb-5">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-1 rounded-xl bg-white border border-slate-200 p-1">
-              {[{ k: "all", t: "全部车型" }, ...typeList.map((t) => ({ k: t, t }))].map((o) => (
-                <button
-                  key={o.k}
-                  onClick={() => setTypeFilter(o.k)}
-                  className={cn(
-                    "px-3 py-1.5 rounded-lg text-xs font-medium transition-colors",
-                    typeFilter === o.k ? "bg-[#0F172A] text-white" : "text-slate-600 hover:bg-slate-100",
-                  )}
-                >
-                  {o.t}
-                </button>
-              ))}
-            </div>
-            <div className="flex items-center gap-1 rounded-xl bg-white border border-slate-200 p-1">
-              {[{ k: "all", t: "全部城市" }, ...cityList.map((t) => ({ k: t, t }))].map((o) => (
-                <button
-                  key={o.k}
-                  onClick={() => setCityFilter(o.k)}
-                  className={cn(
-                    "px-3 py-1.5 rounded-lg text-xs font-medium transition-colors",
-                    cityFilter === o.k ? "bg-[#0F172A] text-white" : "text-slate-600 hover:bg-slate-100",
-                  )}
-                >
-                  {o.t}
-                </button>
-              ))}
-            </div>
-            <span className="text-xs text-slate-400 ml-auto">
-              当前 {visibleCars.length} 台车 · {spanDays} 天
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1 rounded-xl bg-white border border-slate-200 p-1">
-            {[{ k: "all", t: "全部车号" }, ...scopeCars.map((c) => ({ k: c.name, t: c.name }))].map((o) => (
-              <button
-                key={o.k}
-                onClick={() => setCarFilter(o.k)}
-                className={cn(
-                  "px-3 py-1.5 rounded-lg text-xs font-medium transition-colors",
-                  activeCar === o.k ? "bg-[#1B8354] text-white" : "text-slate-600 hover:bg-slate-100",
-                )}
-              >
-                {o.t}
-              </button>
-            ))}
-            <span className="ml-2 text-[11px] text-slate-400">选车号可看单车里程 / 点位</span>
-          </div>
-        </div>
 
         {/* KPI */}
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-3.5 mb-3.5">
@@ -431,23 +367,80 @@ const Index = () => {
 
         {/* 车辆汇总表：一眼看全 */}
         <Card className="rounded-2xl border-slate-200/80 bg-white overflow-hidden mb-6">
-          <div className="p-5 pb-3">
+          <div className="p-5 pb-3.5">
             <SectionTitle
               icon={Gauge}
               title="车辆汇总"
               desc={`${spanDays} 天累计 · 按车号列出，无图口径`}
               right={
-                <span className="text-xs text-slate-400">
-                  合计 {fleetTotal.sdKm} km · {fleetTotal.sdPoints} 点
-                </span>
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <div className="inline-flex items-center gap-1.5 rounded-xl bg-[#F8FAFC] border border-slate-200 px-2.5 py-1.5">
+                    <CalendarDays className="h-3.5 w-3.5 text-slate-400" />
+                    <input
+                      type="date"
+                      value={startDate}
+                      min={META.range.start}
+                      max={endDate}
+                      onChange={(e) => e.target.value && setStartDate(e.target.value)}
+                      className="bg-transparent outline-none text-xs text-slate-700 tabular-nums"
+                    />
+                    <span className="text-slate-300">~</span>
+                    <input
+                      type="date"
+                      value={endDate}
+                      min={startDate}
+                      max={META.range.end}
+                      onChange={(e) => e.target.value && setEndDate(e.target.value)}
+                      className="bg-transparent outline-none text-xs text-slate-700 tabular-nums"
+                    />
+                  </div>
+                  <div className="inline-flex items-center gap-0.5 rounded-xl bg-[#F8FAFC] border border-slate-200 p-0.5">
+                    {DATE_SHORTCUTS.map((s) => (
+                      <button
+                        key={s.k}
+                        onClick={() => {
+                          setEndDate(META.range.end);
+                          setStartDate(s.days ? shiftDate(META.range.end, -(s.days - 1)) : META.range.start);
+                        }}
+                        className="px-2.5 py-1 rounded-lg text-[11px] text-slate-600 hover:bg-white"
+                      >
+                        {s.t}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               }
             />
+            <div className="flex flex-wrap items-center gap-2">
+              <SelectFilter
+                label="车型"
+                value={typeFilter}
+                onChange={setTypeFilter}
+                options={[{ k: "all", t: "全部" }, ...typeList.map((t) => ({ k: t, t }))]}
+              />
+              <SelectFilter
+                label="城市"
+                value={cityFilter}
+                onChange={setCityFilter}
+                options={[{ k: "all", t: "全部" }, ...cityList.map((t) => ({ k: t, t }))]}
+              />
+              <SelectFilter
+                label="车号"
+                value={activeCar}
+                onChange={setCarFilter}
+                options={[{ k: "all", t: "全部" }, ...scopeCars.map((c) => ({ k: c.name, t: c.name }))]}
+                accent
+              />
+              <span className="ml-auto text-xs text-slate-400">
+                {visibleCars.length} 台车 · {spanDays} 天 · 合计 {fleetTotal.sdKm} km / {fleetTotal.sdPoints} 点
+              </span>
+            </div>
           </div>
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <TableHead className="w-[110px]">车号</TableHead>
+                  <TableHead className="w-[124px] whitespace-nowrap">车号</TableHead>
                   <TableHead className="w-[70px]">车型</TableHead>
                   <TableHead className="w-[80px]">城市</TableHead>
                   <TableHead className="text-right">无图里程</TableHead>
@@ -461,7 +454,7 @@ const Index = () => {
               <TableBody>
                 {fleetRows.map((c) => (
                   <TableRow key={c.car} className="hover:bg-[#F8FBF9]">
-                    <TableCell className="font-medium text-slate-800">{c.car}</TableCell>
+                    <TableCell className="font-medium text-slate-800 whitespace-nowrap">{c.car}</TableCell>
                     <TableCell className="text-slate-500">{c.type}</TableCell>
                     <TableCell className="text-slate-500">{c.city}</TableCell>
                     <TableCell className="text-right tabular-nums font-semibold text-slate-800">
