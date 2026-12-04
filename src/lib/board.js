@@ -1,8 +1,12 @@
 import { DAILY as RAW_DAILY, CARS, META } from "@/data/metrics";
 
-/** 原始紧凑行 [date, car, tasks, drivingMin, firstStart, lastEnd, km, points] -> 对象 */
+/**
+ * 原始紧凑行 -> 对象
+ * [date, car, tasks, drivingMin, firstStart, lastEnd, km, points, sdKm, sdPoints]
+ * sdKm / sdPoints 为无图段口径（RS fusionRouteSegments 中 mapType=MAPLESS_WITH_SD_DATA）
+ */
 export const DAILY = RAW_DAILY.map(
-  ([date, car, tasks, drivingMin, firstStart, lastEnd, km, points]) => ({
+  ([date, car, tasks, drivingMin, firstStart, lastEnd, km, points, sdKm, sdPoints]) => ({
     date,
     car,
     tasks,
@@ -11,6 +15,8 @@ export const DAILY = RAW_DAILY.map(
     lastEnd,
     km: km || 0,
     points: points || 0,
+    sdKm: sdKm || 0,
+    sdPoints: sdPoints || 0,
   }),
 );
 
@@ -63,7 +69,7 @@ export const ALL_DATES = dateRange(META.range.start, META.range.end);
 export const dailySeries = (rows, dates = ALL_DATES) => {
   const map = new Map();
   dates.forEach((d) =>
-    map.set(d, { date: d, minutes: 0, tasks: 0, active: 0, km: 0, points: 0 }),
+    map.set(d, { date: d, minutes: 0, tasks: 0, active: 0, km: 0, points: 0, sdKm: 0, sdPoints: 0 }),
   );
   rows.forEach((r) => {
     const hit = map.get(r.date);
@@ -72,12 +78,15 @@ export const dailySeries = (rows, dates = ALL_DATES) => {
     hit.tasks += r.tasks || 0;
     hit.km += r.km || 0;
     hit.points += r.points || 0;
+    hit.sdKm += r.sdKm || 0;
+    hit.sdPoints += r.sdPoints || 0;
     hit.active += 1;
   });
   return [...map.values()].map((d) => ({
     ...d,
     hours: toHours(d.minutes),
     km: round1(d.km),
+    sdKm: round1(d.sdKm),
   }));
 };
 
@@ -85,11 +94,15 @@ export const dailySeries = (rows, dates = ALL_DATES) => {
 export const carSummary = (rows) => {
   const map = new Map();
   rows.forEach((r) => {
-    const cur = map.get(r.car) || { car: r.car, minutes: 0, tasks: 0, days: 0, km: 0, points: 0 };
+    const cur = map.get(r.car) || {
+      car: r.car, minutes: 0, tasks: 0, days: 0, km: 0, points: 0, sdKm: 0, sdPoints: 0,
+    };
     cur.minutes += r.drivingMin || 0;
     cur.tasks += r.tasks || 0;
     cur.km += r.km || 0;
     cur.points += r.points || 0;
+    cur.sdKm += r.sdKm || 0;
+    cur.sdPoints += r.sdPoints || 0;
     cur.days += 1;
     map.set(r.car, cur);
   });
@@ -97,51 +110,22 @@ export const carSummary = (rows) => {
     .map((c) => ({
       ...c,
       km: round1(c.km),
+      sdKm: round1(c.sdKm),
       hours: toHours(c.minutes),
       avgHours: c.days ? toHours(c.minutes / c.days) : 0,
       avgKm: c.days ? round1(c.km / c.days) : 0,
+      avgSdKm: c.days ? round1(c.sdKm / c.days) : 0,
       avgPoints: c.days ? round1(c.points / c.days) : 0,
+      avgSdPoints: c.days ? round1(c.sdPoints / c.days) : 0,
       kmPerPoint: c.points ? round1(c.km / c.points) : 0,
+      sdRatio: c.km ? round1((c.sdKm / c.km) * 100) : 0,
     }))
-    .sort((a, b) => b.minutes - a.minutes);
+    .sort((a, b) => b.sdKm - a.sdKm);
 };
 
 /** 按指定指标排榜（metric: minutes / km / points / tasks） */
 export const carRanking = (stats, metric = "km") =>
   [...stats].sort((a, b) => (b[metric] || 0) - (a[metric] || 0));
-
-/** 车辆 × 日期 热力矩阵 */
-export const heatMatrix = (rows, carNames, dates) => {
-  const idx = new Map();
-  rows.forEach((r) => idx.set(`${r.car}|${r.date}`, r));
-  return carNames.map((car) => ({
-    car,
-    cells: dates.map((date) => {
-      const r = idx.get(`${car}|${date}`);
-      return {
-        date,
-        minutes: r ? r.drivingMin : 0,
-        tasks: r ? r.tasks : 0,
-        km: r ? r.km : 0,
-        points: r ? r.points : 0,
-        present: Boolean(r),
-      };
-    }),
-    total: dates.reduce((sum, date) => sum + (idx.get(`${car}|${date}`)?.drivingMin || 0), 0),
-    totalKm: round1(dates.reduce((sum, date) => sum + (idx.get(`${car}|${date}`)?.km || 0), 0)),
-  }));
-};
-
-/** 热力色阶（分钟） */
-export const heatColor = (minutes, max) => {
-  if (!minutes) return "bg-slate-100 text-slate-300";
-  const ratio = max ? minutes / max : 0;
-  if (ratio > 0.75) return "bg-[#0F5132] text-white";
-  if (ratio > 0.5) return "bg-[#1B8354] text-white";
-  if (ratio > 0.3) return "bg-[#66C29A] text-[#08301F]";
-  if (ratio > 0.15) return "bg-[#B7E4CD] text-[#08301F]";
-  return "bg-[#E3F3EA] text-[#0F5132]";
-};
 
 /** 计算某日期集合的 KPI */
 export const kpiOf = (rows, totalCars) => {
@@ -149,6 +133,8 @@ export const kpiOf = (rows, totalCars) => {
   const tasks = rows.reduce((s, r) => s + (r.tasks || 0), 0);
   const km = rows.reduce((s, r) => s + (r.km || 0), 0);
   const points = rows.reduce((s, r) => s + (r.points || 0), 0);
+  const sdKm = rows.reduce((s, r) => s + (r.sdKm || 0), 0);
+  const sdPoints = rows.reduce((s, r) => s + (r.sdPoints || 0), 0);
   const active = new Set(rows.map((r) => r.car)).size;
   return {
     active,
@@ -162,6 +148,10 @@ export const kpiOf = (rows, totalCars) => {
     pointsPerTask: tasks ? round1(points / tasks) : 0,
     kmPerPoint: points ? round1(km / points) : 0,
     avgHours: active ? toHours(minutes / active) : 0,
+    sdKm: round1(sdKm),
+    sdPoints,
+    sdKmPerTask: tasks ? round1(sdKm / tasks) : 0,
+    sdRatio: km ? round1((sdKm / km) * 100) : 0,
   };
 };
 
@@ -172,11 +162,10 @@ export const shiftDate = (date, delta) => {
   return d.toISOString().slice(0, 10);
 };
 
-/** 任务列表深链（指定单日） */
-// 演示版：深链指向项目主页，完整版指向 任务平台 任务列表
-export const taskUrl = () => "https://github.com/BettyJiang815/test-car-dashboard-demo";
+/** 演示版深链：指向项目主页；完整版指向任务平台的任务列表 */
+export const walleTaskUrl = () => "https://github.com/BettyJiang815/test-car-dashboard-demo";
 
-/** 车队管理页 */
-export const FLEET_URL = "https://github.com/BettyJiang815/test-car-dashboard-demo";
+/** 车辆管理页（演示版指向项目主页） */
+export const WALLE_VEHICLE_URL = "https://github.com/BettyJiang815/test-car-dashboard-demo";
 
 export { CARS, META };

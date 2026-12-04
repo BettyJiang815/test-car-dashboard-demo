@@ -46,12 +46,10 @@ import {
   shiftDate,
   fmtClock,
   fmtDay,
-  heatColor,
-  heatMatrix,
   kpiOf,
   toHours,
-  taskUrl,
-  FLEET_URL,
+  walleTaskUrl,
+  WALLE_VEHICLE_URL,
 } from "@/lib/board";
 
 const MAIN = "#1B8354";
@@ -74,8 +72,7 @@ const DATE_SHORTCUTS = [
 ];
 
 const cityList = [...new Set(CARS.map((c) => c.city).filter((c) => c && c !== "-"))];
-const TYPE_ORDER = ["H24", "H24G", "M61", "S26"];
-const typeList = TYPE_ORDER.filter((t) => CARS.some((c) => c.type === t));
+const typeList = [...new Set(CARS.map((c) => c.type))];
 
 const SectionTitle = ({ icon: Icon, title, desc, right }) => (
   <div className="flex items-end justify-between gap-3 mb-4">
@@ -227,14 +224,48 @@ const Index = () => {
   const series = useMemo(() => dailySeries(rows, viewDates), [rows, viewDates]);
   const activeDays = useMemo(() => series.filter((d) => d.active > 0).length || 1, [series]);
   const carStats = useMemo(() => carSummary(rows), [rows]);
-  const heat = useMemo(() => heatMatrix(rows, visibleCars, viewDates), [rows, visibleCars, viewDates]);
-  const heatMax = useMemo(() => Math.max(1, ...heat.flatMap((r) => r.cells.map((c) => c.minutes))), [heat]);
+  const fleetRows = useMemo(
+    () =>
+      visibleCars.map((name) => {
+        const s = carStats.find((c) => c.car === name);
+        const p = carProfile(name);
+        return {
+          car: name,
+          type: p.type,
+          city: p.city,
+          park: p.park,
+          sdKm: s ? s.sdKm : 0,
+          sdPoints: s ? s.sdPoints : 0,
+          tasks: s ? s.tasks : 0,
+          hours: s ? s.hours : 0,
+          days: s ? s.days : 0,
+          avgSdKm: s ? s.avgSdKm : 0,
+          km: s ? s.km : 0,
+          sdRatio: s ? s.sdRatio : 0,
+        };
+      }),
+    [visibleCars, carStats],
+  );
+  const fleetTotal = useMemo(
+    () =>
+      fleetRows.reduce(
+        (a, c) => ({
+          sdKm: Math.round((a.sdKm + c.sdKm) * 10) / 10,
+          sdPoints: a.sdPoints + c.sdPoints,
+          tasks: a.tasks + c.tasks,
+          hours: Math.round((a.hours + c.hours) * 10) / 10,
+          km: Math.round((a.km + c.km) * 10) / 10,
+        }),
+        { sdKm: 0, sdPoints: 0, tasks: 0, hours: 0, km: 0 },
+      ),
+    [fleetRows],
+  );
 
   const barData = carRanking(carStats, rankMetric).map((c) => ({ ...c, label: c.car }));
   const singleVin = visibleCars.length === 1 ? carProfile(visibleCars[0]).vin : "";
   const sourceLink = singleVin
-    ? { href: taskUrl(singleVin, lastDate), text: "项目主页" }
-    : { href: FLEET_URL, text: "项目主页" };
+    ? { href: walleTaskUrl(singleVin, lastDate), text: "项目主页" }
+    : { href: WALLE_VEHICLE_URL, text: "项目主页" };
 
   const totalHours = toHours(rows.reduce((s, r) => s + (r.drivingMin || 0), 0));
   const deltaHours = toHours(todayKpi.minutes - prevKpi.minutes);
@@ -375,19 +406,19 @@ const Index = () => {
           />
           <KpiCard
             icon={Route}
-            label={`${fmtDay(lastDate)} 行驶里程`}
-            value={todayKpi.km}
+            label={`${fmtDay(lastDate)} 无图里程`}
+            value={todayKpi.sdKm}
             unit="km"
             accent
-            sub={`趟均 ${todayKpi.kmPerTask} km`}
+            sub={`占全部 ${todayKpi.sdRatio}% · 趟均 ${todayKpi.sdKmPerTask} km`}
           />
           <KpiCard
             icon={MapPin}
-            label={`${fmtDay(lastDate)} 点位数`}
-            value={todayKpi.points}
+            label={`${fmtDay(lastDate)} 无图点位`}
+            value={todayKpi.sdPoints}
             unit="个"
             accent
-            sub={hasPrev ? `较前一日 ${deltaPoints >= 0 ? "+" : ""}${deltaPoints} 个` : `${spanDays} 天内无对比日`}
+            sub={hasPrev ? `较前一日 ${todayKpi.sdPoints - prevKpi.sdPoints >= 0 ? "+" : ""}${todayKpi.sdPoints - prevKpi.sdPoints} 个` : `${spanDays} 天内无对比日`}
           />
           <KpiCard
             icon={Activity}
@@ -398,37 +429,112 @@ const Index = () => {
           />
         </div>
 
+        {/* 车辆汇总表：一眼看全 */}
+        <Card className="rounded-2xl border-slate-200/80 bg-white overflow-hidden mb-6">
+          <div className="p-5 pb-3">
+            <SectionTitle
+              icon={Gauge}
+              title="车辆汇总"
+              desc={`${spanDays} 天累计 · 按车号列出，无图口径`}
+              right={
+                <span className="text-xs text-slate-400">
+                  合计 {fleetTotal.sdKm} km · {fleetTotal.sdPoints} 点
+                </span>
+              }
+            />
+          </div>
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="w-[110px]">车号</TableHead>
+                  <TableHead className="w-[70px]">车型</TableHead>
+                  <TableHead className="w-[80px]">城市</TableHead>
+                  <TableHead className="text-right">无图里程</TableHead>
+                  <TableHead className="text-right">无图点位</TableHead>
+                  <TableHead className="text-right">无图占比</TableHead>
+                  <TableHead className="text-right">任务数</TableHead>
+                  <TableHead className="text-right">运行时长</TableHead>
+                  <TableHead className="text-right">活跃天</TableHead>
+                  <TableHead className="text-right">日均无图</TableHead>
+                  <TableHead className="text-right">全部里程</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {fleetRows.map((c) => (
+                  <TableRow key={c.car} className="hover:bg-[#F8FBF9]">
+                    <TableCell className="font-medium text-slate-800">{c.car}</TableCell>
+                    <TableCell className="text-slate-500">{c.type}</TableCell>
+                    <TableCell className="text-slate-500">{c.city}</TableCell>
+                    <TableCell className="text-right tabular-nums font-semibold text-slate-800">
+                      {c.sdKm ? `${c.sdKm} km` : <span className="text-slate-300">—</span>}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums text-slate-700">
+                      {c.sdPoints || <span className="text-slate-300">—</span>}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums text-slate-500">{c.sdRatio}%</TableCell>
+                    <TableCell className="text-right tabular-nums text-slate-600">{c.tasks}</TableCell>
+                    <TableCell className="text-right tabular-nums text-slate-600">{c.hours} h</TableCell>
+                    <TableCell className="text-right tabular-nums text-slate-500">{c.days}</TableCell>
+                    <TableCell className="text-right tabular-nums text-slate-600">
+                      {c.avgSdKm ? `${c.avgSdKm} km` : <span className="text-slate-300">—</span>}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums text-slate-400">{c.km} km</TableCell>
+                  </TableRow>
+                ))}
+                <TableRow className="bg-[#F5F6F8] hover:bg-[#F5F6F8] font-medium">
+                  <TableCell className="text-slate-700">合计</TableCell>
+                  <TableCell />
+                  <TableCell />
+                  <TableCell className="text-right tabular-nums text-slate-900">{fleetTotal.sdKm} km</TableCell>
+                  <TableCell className="text-right tabular-nums text-slate-900">{fleetTotal.sdPoints}</TableCell>
+                  <TableCell className="text-right tabular-nums text-slate-500">
+                    {fleetTotal.km ? round1((fleetTotal.sdKm / fleetTotal.km) * 100) : 0}%
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums text-slate-700">{fleetTotal.tasks}</TableCell>
+                  <TableCell className="text-right tabular-nums text-slate-700">{fleetTotal.hours} h</TableCell>
+                  <TableCell className="text-right tabular-nums text-slate-500">{spanDays}</TableCell>
+                  <TableCell className="text-right tabular-nums text-slate-500">
+                    {round1(fleetTotal.sdKm / Math.max(1, activeDays))} km
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums text-slate-500">{fleetTotal.km} km</TableCell>
+                </TableRow>
+              </TableBody>
+            </Table>
+          </div>
+        </Card>
+
         {/* 里程 / 点位趋势 */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 mb-6">
           <MetricPanel
             icon={Route}
-            title="每日里程数"
-            desc="全部车辆合计，单位 km"
+            title="每日无图里程"
+            desc="RS 路由中 MAPLESS_WITH_SD_DATA 段长度合计，单位 km"
             series={series}
-            dataKey="km"
+            dataKey="sdKm"
             unit=" km"
             color={BLUE}
-            total={`累计 ${allKpi.km} km`}
+            total={`累计 ${allKpi.sdKm} km`}
             stats={[
-              { label: "日均", value: `${round1(allKpi.km / activeDays)} km` },
-              { label: "趟均", value: `${allKpi.kmPerTask} km` },
-              { label: "点均", value: `${allKpi.kmPerPoint} km` },
+              { label: "日均", value: `${round1(allKpi.sdKm / activeDays)} km` },
+              { label: "趟均", value: `${allKpi.sdKmPerTask} km` },
+              { label: "占全部", value: `${allKpi.sdRatio}%` },
             ]}
             link={sourceLink}
           />
           <MetricPanel
             icon={MapPin}
-            title="每日点位数"
-            desc="当日去重站点数（起点 + 终点合并去重）"
+            title="每日无图点位"
+            desc="终点落在无图段的去重站点数（按车按天）"
             series={series}
-            dataKey="points"
+            dataKey="sdPoints"
             unit=" 个"
             color={MAIN}
-            total={`累计 ${allKpi.points} 个`}
+            total={`累计 ${allKpi.sdPoints} 个`}
             stats={[
-              { label: "日均", value: `${round1(allKpi.points / activeDays)} 个` },
-              { label: "车均", value: `${visibleCars.length ? round1(allKpi.points / visibleCars.length) : 0} 个` },
-              { label: "单日峰值", value: `${Math.max(...series.map((d) => d.points))} 个` },
+              { label: "日均", value: `${round1(allKpi.sdPoints / activeDays)} 个` },
+              { label: "车均", value: `${visibleCars.length ? round1(allKpi.sdPoints / visibleCars.length) : 0} 个` },
+              { label: "单日峰值", value: `${Math.max(...series.map((d) => d.sdPoints))} 个` },
             ]}
             link={sourceLink}
           />
@@ -548,61 +654,6 @@ const Index = () => {
               </Card>
             </div>
 
-            <Card className="rounded-2xl border-slate-200/80 p-5 bg-white">
-              <SectionTitle
-                icon={CalendarDays}
-                title="车辆 × 日期 出勤热力图"
-                desc="颜色越深运行时长越长，空白为当日无任务"
-                right={
-                  <div className="flex items-center gap-1 text-[10px] text-slate-400">
-                    少
-                    {["bg-slate-100", "bg-[#E3F3EA]", "bg-[#B7E4CD]", "bg-[#66C29A]", "bg-[#1B8354]", "bg-[#0F5132]"].map(
-                      (c) => (
-                        <span key={c} className={cn("h-2.5 w-4 rounded-sm", c)} />
-                      ),
-                    )}
-                    多
-                  </div>
-                }
-              />
-              <div className="overflow-x-auto">
-                <div className="min-w-[860px]">
-                  <div className="flex items-center mb-1.5">
-                    <div className="w-[92px] shrink-0" />
-                    <div className="flex flex-1 gap-1">
-                      {viewDates.map((d) => (
-                        <div key={d} className="flex-1 text-center text-[10px] text-slate-400 leading-none h-4">
-                          {d.endsWith("01") ? fmtDay(d) : d.slice(8)}
-                        </div>
-                      ))}
-                    </div>
-                    <div className="w-[54px] shrink-0 text-right text-[10px] text-slate-400">合计</div>
-                  </div>
-                  {heat.map((row) => (
-                    <div key={row.car} className="flex items-center gap-1 mb-1">
-                      <div className="w-[84px] shrink-0  text-xs text-slate-600 truncate pr-1">{row.car}</div>
-                      <div className="flex flex-1 gap-1">
-                        {row.cells.map((c) => (
-                          <div
-                            key={c.date}
-                            title={`${row.car} · ${c.date}\n${c.present ? `${c.tasks} 趟 / ${toHours(c.minutes)} h / ${c.km} km / ${c.points} 点` : "无任务"}`}
-                            className={cn(
-                              "flex-1 h-6 rounded-[4px] grid place-items-center text-[9px] tabular-nums transition-transform hover:scale-110 cursor-default",
-                              heatColor(c.minutes, heatMax),
-                            )}
-                          >
-                            {c.minutes ? Math.round((c.minutes / 60) * 10) / 10 : ""}
-                          </div>
-                        ))}
-                      </div>
-                      <div className="w-[50px] shrink-0 text-right text-[11px] tabular-nums text-slate-500">
-                        {Math.round((row.total / 60) * 10) / 10}h
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </Card>
           </TabsContent>
 
           {/* 明细 */}
@@ -626,8 +677,9 @@ const Index = () => {
                       <TableHead className="text-xs">城市</TableHead>
                       <TableHead className="text-xs text-right">任务数</TableHead>
                       <TableHead className="text-xs text-right">运行时长</TableHead>
-                      <TableHead className="text-xs text-right">里程</TableHead>
-                      <TableHead className="text-xs text-right">点位</TableHead>
+                      <TableHead className="text-xs text-right">无图里程</TableHead>
+                      <TableHead className="text-xs text-right">无图点位</TableHead>
+                      <TableHead className="text-xs text-right">全部里程</TableHead>
                       <TableHead className="text-xs text-right">首班</TableHead>
                       <TableHead className="text-xs text-right">末班</TableHead>
                       <TableHead className="text-xs text-right">核查</TableHead>
@@ -640,10 +692,10 @@ const Index = () => {
                         <TableRow key={`${r.date}-${r.car}`} className="hover:bg-slate-50/70">
                           <TableCell className="text-xs tabular-nums">
                             <a
-                              href={taskUrl(p.vin, r.date)}
+                              href={walleTaskUrl(p.vin, r.date)}
                               target="_blank"
                               rel="noreferrer"
-                              title="查看该车当天任务"
+                              title="在本项目主页查看"
                               className="inline-flex items-center gap-1 text-slate-600 hover:text-[#1B8354] hover:underline"
                             >
                               {r.date}
@@ -661,19 +713,22 @@ const Index = () => {
                           <TableCell className="text-xs text-right tabular-nums font-medium">
                             {toHours(r.drivingMin)} h
                           </TableCell>
-                          <TableCell className="text-xs text-right tabular-nums text-slate-700">{r.km} km</TableCell>
-                          <TableCell className="text-xs text-right tabular-nums text-slate-700">{r.points}</TableCell>
+                          <TableCell className="text-xs text-right tabular-nums font-medium text-slate-800">
+                            {r.sdKm} km
+                          </TableCell>
+                          <TableCell className="text-xs text-right tabular-nums font-medium text-slate-800">{r.sdPoints}</TableCell>
+                          <TableCell className="text-xs text-right tabular-nums text-slate-400">{r.km} km</TableCell>
                           <TableCell className="text-xs text-right tabular-nums text-slate-500">{fmtClock(r.firstStart)}</TableCell>
                           <TableCell className="text-xs text-right tabular-nums text-slate-500">{fmtClock(r.lastEnd)}</TableCell>
                           <TableCell className="text-right">
                             <a
-                              href={taskUrl(p.vin, r.date)}
+                              href={walleTaskUrl(p.vin, r.date)}
                               target="_blank"
                               rel="noreferrer"
-                              title="查看该车当天任务"
+                              title="在本项目主页查看"
                               className="inline-flex items-center gap-0.5 text-[11px] font-medium text-[#1B8354] hover:underline"
                             >
-                              任务平台
+                              查看
                               <ExternalLink className="h-2.5 w-2.5" />
                             </a>
                           </TableCell>
@@ -700,10 +755,10 @@ const Index = () => {
                         </span>
                         <div>
                           <a
-                            href={taskUrl(c.vin, META.range.end)}
+                            href={walleTaskUrl(c.vin, META.range.end)}
                             target="_blank"
                             rel="noreferrer"
-                            title="查看该车任务列表"
+                            title="在本项目主页查看"
                             className="text-sm font-semibold leading-tight inline-flex items-center gap-1 hover:text-[#1B8354] hover:underline"
                           >
                             {c.name}
@@ -735,15 +790,15 @@ const Index = () => {
                       </div>
                       <div className="flex items-center gap-3 text-[11px]">
                         <a
-                          href={taskUrl(c.vin, META.range.end)}
+                          href={walleTaskUrl(c.vin, META.range.end)}
                           target="_blank"
                           rel="noreferrer"
                           className="text-[#1B8354] hover:underline"
                         >
-                          任务平台 任务列表
+                          项目主页
                         </a>
                         <a
-                          href={FLEET_URL}
+                          href={WALLE_VEHICLE_URL}
                           target="_blank"
                           rel="noreferrer"
                           className="text-[#1B8354] hover:underline"
@@ -761,7 +816,7 @@ const Index = () => {
 
         <footer className="mt-8 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
           <span>
-            数据来源：任务平台 + 数仓任务明细 · 运行时长 = 当日各任务时段并集（重叠去重、单任务上限 4h）
+            数据来源：任务平台驾驶任务 + 数仓任务明细 · 运行时长 = 当日各任务时段并集（重叠去重、单任务上限 4h）
           </span>
           <span>里程 = 任务路由长度按日累计（缺失取高德导航距离）· 点位 = 当日去重站点数</span>
         </footer>
