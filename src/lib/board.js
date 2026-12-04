@@ -172,11 +172,11 @@ export const shiftDate = (date, delta) => {
   return d.toISOString().slice(0, 10);
 };
 
-/** Walle 驾驶任务列表链接（指定单日） */
-// 演示版：深链指向项目主页，完整版指向 Walle 任务列表
-export const walleTaskUrl = () => "https://github.com/BettyJiang815/test-car-dashboard-demo";
+/** 任务列表深链（指定单日） */
+// 演示版：深链指向项目主页，完整版指向 任务平台 任务列表
+export const taskUrl = () => "https://github.com/BettyJiang815/test-car-dashboard-demo";
 
-/** Walle 车辆管理页 */
-export const WALLE_VEHICLE_URL = "https://github.com/BettyJiang815/test-car-dashboard-demo";
+/** 车队管理页 */
+export const FLEET_URL = "https://github.com/BettyJiang815/test-car-dashboard-demo";
 
 export { CARS, META };

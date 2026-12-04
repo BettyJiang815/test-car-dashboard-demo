@@ -80,7 +80,7 @@ carSummary(name, dates)        // 单车周期汇总
 carRanking(dates, metric)      // 排名
 heatMatrix(dates)              // 车 × 日 热力矩阵
 kpiOf(dates)                   // 顶部 KPI
-walleTaskUrl(vin, date)        // 生成明细深链（演示版指向本仓库）
+taskUrl(vin, date)        // 生成明细深链（演示版指向本仓库）
 ```
 
 ## 指标口径

@@ -50,8 +50,8 @@ import {
   heatMatrix,
   kpiOf,
   toHours,
-  walleTaskUrl,
-  WALLE_VEHICLE_URL,
+  taskUrl,
+  FLEET_URL,
 } from "@/lib/board";
 
 const MAIN = "#1B8354";
@@ -233,8 +233,8 @@ const Index = () => {
   const barData = carRanking(carStats, rankMetric).map((c) => ({ ...c, label: c.car }));
   const singleVin = visibleCars.length === 1 ? carProfile(visibleCars[0]).vin : "";
   const sourceLink = singleVin
-    ? { href: walleTaskUrl(singleVin, lastDate), text: "项目主页" }
-    : { href: WALLE_VEHICLE_URL, text: "项目主页" };
+    ? { href: taskUrl(singleVin, lastDate), text: "项目主页" }
+    : { href: FLEET_URL, text: "项目主页" };
 
   const totalHours = toHours(rows.reduce((s, r) => s + (r.drivingMin || 0), 0));
   const deltaHours = toHours(todayKpi.minutes - prevKpi.minutes);
@@ -640,10 +640,10 @@ const Index = () => {
                         <TableRow key={`${r.date}-${r.car}`} className="hover:bg-slate-50/70">
                           <TableCell className="text-xs tabular-nums">
                             <a
-                              href={walleTaskUrl(p.vin, r.date)}
+                              href={taskUrl(p.vin, r.date)}
                               target="_blank"
                               rel="noreferrer"
-                              title="在 Walle 查看该车当天任务"
+                              title="查看该车当天任务"
                               className="inline-flex items-center gap-1 text-slate-600 hover:text-[#1B8354] hover:underline"
                             >
                               {r.date}
@@ -667,13 +667,13 @@ const Index = () => {
                           <TableCell className="text-xs text-right tabular-nums text-slate-500">{fmtClock(r.lastEnd)}</TableCell>
                           <TableCell className="text-right">
                             <a
-                              href={walleTaskUrl(p.vin, r.date)}
+                              href={taskUrl(p.vin, r.date)}
                               target="_blank"
                               rel="noreferrer"
-                              title="在 Walle 查看该车当天任务"
+                              title="查看该车当天任务"
                               className="inline-flex items-center gap-0.5 text-[11px] font-medium text-[#1B8354] hover:underline"
                             >
-                              Walle
+                              任务平台
                               <ExternalLink className="h-2.5 w-2.5" />
                             </a>
                           </TableCell>
@@ -700,10 +700,10 @@ const Index = () => {
                         </span>
                         <div>
                           <a
-                            href={walleTaskUrl(c.vin, META.range.end)}
+                            href={taskUrl(c.vin, META.range.end)}
                             target="_blank"
                             rel="noreferrer"
-                            title="在 Walle 查看该车任务列表"
+                            title="查看该车任务列表"
                             className="text-sm font-semibold leading-tight inline-flex items-center gap-1 hover:text-[#1B8354] hover:underline"
                           >
                             {c.name}
@@ -735,15 +735,15 @@ const Index = () => {
                       </div>
                       <div className="flex items-center gap-3 text-[11px]">
                         <a
-                          href={walleTaskUrl(c.vin, META.range.end)}
+                          href={taskUrl(c.vin, META.range.end)}
                           target="_blank"
                           rel="noreferrer"
                           className="text-[#1B8354] hover:underline"
                         >
-                          Walle 任务列表
+                          任务平台 任务列表
                         </a>
                         <a
-                          href={WALLE_VEHICLE_URL}
+                          href={FLEET_URL}
                           target="_blank"
                           rel="noreferrer"
                           className="text-[#1B8354] hover:underline"
@@ -761,7 +761,7 @@ const Index = () => {
 
         <footer className="mt-8 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
           <span>
-            数据来源：Walle FC 驾驶任务 + Hive FC op_task · 运行时长 = 当日各任务时段并集（重叠去重、单任务上限 4h）
+            数据来源：任务平台 + 数仓任务明细 · 运行时长 = 当日各任务时段并集（重叠去重、单任务上限 4h）
           </span>
           <span>里程 = 任务路由长度按日累计（缺失取高德导航距离）· 点位 = 当日去重站点数</span>
         </footer>
