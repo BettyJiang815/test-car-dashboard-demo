@@ -163,9 +163,9 @@ export const shiftDate = (date, delta) => {
 };
 
 /** 演示版深链：指向项目主页；完整版指向任务平台的任务列表 */
-export const walleTaskUrl = () => "https://github.com/BettyJiang815/test-car-dashboard-demo";
+export const taskDetailUrl = () => "https://github.com/BettyJiang815/test-car-dashboard-demo";
 
 /** 车辆管理页（演示版指向项目主页） */
-export const WALLE_VEHICLE_URL = "https://github.com/BettyJiang815/test-car-dashboard-demo";
+export const TASK_HOME_URL = "https://github.com/BettyJiang815/test-car-dashboard-demo";
 
 export { CARS, META };

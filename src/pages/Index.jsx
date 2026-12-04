@@ -48,8 +48,8 @@ import {
   fmtDay,
   kpiOf,
   toHours,
-  walleTaskUrl,
-  WALLE_VEHICLE_URL,
+  taskDetailUrl,
+  TASK_HOME_URL,
 } from "@/lib/board";
 
 const MAIN = "#1B8354";
@@ -264,8 +264,8 @@ const Index = () => {
   const barData = carRanking(carStats, rankMetric).map((c) => ({ ...c, label: c.car }));
   const singleVin = visibleCars.length === 1 ? carProfile(visibleCars[0]).vin : "";
   const sourceLink = singleVin
-    ? { href: walleTaskUrl(singleVin, lastDate), text: "项目主页" }
-    : { href: WALLE_VEHICLE_URL, text: "项目主页" };
+    ? { href: taskDetailUrl(singleVin, lastDate), text: "项目主页" }
+    : { href: TASK_HOME_URL, text: "项目主页" };
 
   const totalHours = toHours(rows.reduce((s, r) => s + (r.drivingMin || 0), 0));
   const deltaHours = toHours(todayKpi.minutes - prevKpi.minutes);
@@ -455,8 +455,6 @@ const Index = () => {
                   <TableHead className="text-right">无图占比</TableHead>
                   <TableHead className="text-right">任务数</TableHead>
                   <TableHead className="text-right">运行时长</TableHead>
-                  <TableHead className="text-right">活跃天</TableHead>
-                  <TableHead className="text-right">日均无图</TableHead>
                   <TableHead className="text-right">全部里程</TableHead>
                 </TableRow>
               </TableHeader>
@@ -475,10 +473,6 @@ const Index = () => {
                     <TableCell className="text-right tabular-nums text-slate-500">{c.sdRatio}%</TableCell>
                     <TableCell className="text-right tabular-nums text-slate-600">{c.tasks}</TableCell>
                     <TableCell className="text-right tabular-nums text-slate-600">{c.hours} h</TableCell>
-                    <TableCell className="text-right tabular-nums text-slate-500">{c.days}</TableCell>
-                    <TableCell className="text-right tabular-nums text-slate-600">
-                      {c.avgSdKm ? `${c.avgSdKm} km` : <span className="text-slate-300">—</span>}
-                    </TableCell>
                     <TableCell className="text-right tabular-nums text-slate-400">{c.km} km</TableCell>
                   </TableRow>
                 ))}
@@ -493,10 +487,6 @@ const Index = () => {
                   </TableCell>
                   <TableCell className="text-right tabular-nums text-slate-700">{fleetTotal.tasks}</TableCell>
                   <TableCell className="text-right tabular-nums text-slate-700">{fleetTotal.hours} h</TableCell>
-                  <TableCell className="text-right tabular-nums text-slate-500">{spanDays}</TableCell>
-                  <TableCell className="text-right tabular-nums text-slate-500">
-                    {round1(fleetTotal.sdKm / Math.max(1, activeDays))} km
-                  </TableCell>
                   <TableCell className="text-right tabular-nums text-slate-500">{fleetTotal.km} km</TableCell>
                 </TableRow>
               </TableBody>
@@ -692,7 +682,7 @@ const Index = () => {
                         <TableRow key={`${r.date}-${r.car}`} className="hover:bg-slate-50/70">
                           <TableCell className="text-xs tabular-nums">
                             <a
-                              href={walleTaskUrl(p.vin, r.date)}
+                              href={taskDetailUrl(p.vin, r.date)}
                               target="_blank"
                               rel="noreferrer"
                               title="在本项目主页查看"
@@ -722,7 +712,7 @@ const Index = () => {
                           <TableCell className="text-xs text-right tabular-nums text-slate-500">{fmtClock(r.lastEnd)}</TableCell>
                           <TableCell className="text-right">
                             <a
-                              href={walleTaskUrl(p.vin, r.date)}
+                              href={taskDetailUrl(p.vin, r.date)}
                               target="_blank"
                               rel="noreferrer"
                               title="在本项目主页查看"
@@ -755,7 +745,7 @@ const Index = () => {
                         </span>
                         <div>
                           <a
-                            href={walleTaskUrl(c.vin, META.range.end)}
+                            href={taskDetailUrl(c.vin, META.range.end)}
                             target="_blank"
                             rel="noreferrer"
                             title="在本项目主页查看"
@@ -790,7 +780,7 @@ const Index = () => {
                       </div>
                       <div className="flex items-center gap-3 text-[11px]">
                         <a
-                          href={walleTaskUrl(c.vin, META.range.end)}
+                          href={taskDetailUrl(c.vin, META.range.end)}
                           target="_blank"
                           rel="noreferrer"
                           className="text-[#1B8354] hover:underline"
@@ -798,7 +788,7 @@ const Index = () => {
                           项目主页
                         </a>
                         <a
-                          href={WALLE_VEHICLE_URL}
+                          href={TASK_HOME_URL}
                           target="_blank"
                           rel="noreferrer"
                           className="text-[#1B8354] hover:underline"
