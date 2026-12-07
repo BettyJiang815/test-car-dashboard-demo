@@ -252,11 +252,22 @@ const Index = () => {
     if (typeFilter !== "all") tags.push(typeFilter);
     if (cityFilter !== "all") tags.push(cityFilter);
     const full = `共 ${n} 台：${visibleCars.join("、")}`;
+    if (n === 0) return { text: "无匹配车辆", title: "当前筛选下没有车辆" };
     if (n >= CARS.length) return { text: `全部 ${n} 台车`, title: full };
     if (n === 1) return { text: visibleCars[0], title: full };
     if (n <= 3) return { text: visibleCars.join("、"), title: full };
     return { text: `${tags.length ? `${tags.join(" · ")} · ` : ""}${n} 台车`, title: full };
   }, [visibleCars, typeFilter, cityFilter]);
+
+  // 车型 / 城市选项互相收敛，避免选出「某车型 + 无该车型的城市」这类空组合
+  const typeOptions = useMemo(
+    () => typeList.filter((t) => cityFilter === "all" || CARS.some((c) => c.type === t && c.city === cityFilter)),
+    [cityFilter],
+  );
+  const cityOptions = useMemo(
+    () => cityList.filter((c) => typeFilter === "all" || CARS.some((x) => x.city === c && x.type === typeFilter)),
+    [typeFilter],
+  );
 
   const rows = useMemo(
     () => DAILY.filter((r) => visibleCars.includes(r.car) && r.date >= startDate && r.date <= endDate),
@@ -443,13 +454,13 @@ const Index = () => {
                 label="车型"
                 value={typeFilter}
                 onChange={setTypeFilter}
-                options={[{ k: "all", t: "全部" }, ...typeList.map((t) => ({ k: t, t }))]}
+                options={[{ k: "all", t: "全部" }, ...typeOptions.map((t) => ({ k: t, t }))]}
               />
               <SelectFilter
                 label="城市"
                 value={cityFilter}
                 onChange={setCityFilter}
-                options={[{ k: "all", t: "全部" }, ...cityList.map((t) => ({ k: t, t }))]}
+                options={[{ k: "all", t: "全部" }, ...cityOptions.map((c) => ({ k: c, t: c }))]}
               />
               <SelectFilter
                 label="车号"
@@ -492,10 +503,19 @@ const Index = () => {
                     </TableCell>
                     <TableCell className="text-right tabular-nums text-slate-500">{c.sdRatio}%</TableCell>
                     <TableCell className="text-right tabular-nums text-slate-600">{c.tasks}</TableCell>
-                    <TableCell className="text-right tabular-nums text-slate-600">{c.hours} h</TableCell>
+                    <TableCell className="text-right tabular-nums text-slate-600">
+                      {c.hours > 0 && c.hours < 0.1 ? "<0.1" : c.hours} h
+                    </TableCell>
                     <TableCell className="text-right tabular-nums text-slate-400">{c.km} km</TableCell>
                   </TableRow>
                 ))}
+                {fleetRows.length === 0 ? (
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell colSpan={9} className="text-center text-xs text-slate-400 py-10">
+                      当前筛选下没有车辆，请调整车型 / 城市 / 车号
+                    </TableCell>
+                  </TableRow>
+                ) : null}
                 <TableRow className="bg-[#F5F6F8] hover:bg-[#F5F6F8] font-medium">
                   <TableCell className="text-slate-700">合计</TableCell>
                   <TableCell />
