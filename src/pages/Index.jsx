@@ -37,9 +37,12 @@ import {
 } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import {
+  AVAILABLE_DAYS,
   CARS,
   DAILY,
+  DATA_END,
   META,
+  REALTIME_META,
   carProfile,
   carRanking,
   carSummary,
@@ -224,8 +227,8 @@ const Index = () => {
   const [cityFilter, setCityFilter] = useState("all");
   const [carFilter, setCarFilter] = useState("all");
   const [rankMetric, setRankMetric] = useState("minutes");
-  const [startDate, setStartDate] = useState(META.range.start);
-  const [endDate, setEndDate] = useState(META.range.end);
+  const [startDate, setStartDate] = useState(DATA_END);
+  const [endDate, setEndDate] = useState(DATA_END);
 
   const scopeCars = useMemo(
     () =>
@@ -338,6 +341,7 @@ const Index = () => {
   const round1 = (n) => Math.round((n || 0) * 10) / 10;
 
   const detailRows = [...rows].sort((a, b) => (a.date === b.date ? a.car.localeCompare(b.car) : b.date.localeCompare(a.date)));
+  const isRealtime = Boolean(REALTIME_META && endDate === REALTIME_META.date);
 
   return (
     <div className="min-h-screen bg-[#F5F6F8] text-slate-900">
@@ -358,21 +362,50 @@ const Index = () => {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-            <span
-              title="数据按天从运单与路由记录入库。平台侧「数据回传失败 / 车端文件不存在」属于车端采集通道的通知，不计入本看板。"
-              className="inline-flex cursor-help items-center gap-1.5 rounded-full bg-white border border-slate-200 px-3 py-1.5"
+            <label
+              title="按日切换：选哪一天，看板就展示那一天的车辆数据"
+              className="relative inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-white border border-slate-200 pl-3 pr-7 py-1.5 hover:border-slate-300 transition-colors"
             >
-              <span className="h-1.5 w-1.5 rounded-full bg-[#12B76A]" />
-              数据至 {META.range.end}
-              {META.hiveThrough && META.hiveThrough > META.range.end ? (
-                <>
-                  <span className="text-slate-300">·</span>
-                  <span className="text-slate-500">{META.hiveThrough.slice(5)} 无任务</span>
-                </>
-              ) : null}
-              <span className="text-slate-300">·</span>
-              更新 {META.generatedAt.replace(/^\d{4}-/, "")}
-            </span>
+              <CalendarDays className="h-3.5 w-3.5 text-slate-400" />
+              <span className="text-slate-400">查看</span>
+              <select
+                value={endDate}
+                onChange={(e) => {
+                  if (!e.target.value) return;
+                  setStartDate(e.target.value);
+                  setEndDate(e.target.value);
+                }}
+                className="appearance-none bg-transparent outline-none cursor-pointer font-semibold text-slate-800 tabular-nums"
+              >
+                {AVAILABLE_DAYS.map((d) => (
+                  <option key={d} value={d}>
+                    {d}
+                    {REALTIME_META && d === REALTIME_META.date ? "（今日实时）" : ""}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-slate-400" />
+            </label>
+
+            {isRealtime ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EEF6F2] border border-[#CFE8DB] px-3 py-1.5 text-[#1B8354]">
+                <span className="relative flex h-1.5 w-1.5">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#12B76A] opacity-70" />
+                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#12B76A]" />
+                </span>
+                实时 · 截至 {REALTIME_META.generatedAt.slice(11, 19)}
+              </span>
+            ) : (
+              <span
+                title={`数据按天从运单与路由记录入库。最新有任务日 ${META.range.end}。`}
+                className="inline-flex cursor-help items-center gap-1.5 rounded-full bg-white border border-slate-200 px-3 py-1.5"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-[#12B76A]" />
+                数据入库至 {META.hiveThrough || META.range.end}
+                <span className="text-slate-300">·</span>
+                更新 {META.generatedAt.slice(5, 16)}
+              </span>
+            )}
           </div>
         </header>
 
@@ -437,11 +470,13 @@ const Index = () => {
         <p className="mb-4 flex items-start gap-1.5 text-[11px] leading-relaxed text-slate-400">
           <Info className="mt-0.5 h-3 w-3 shrink-0" />
           <span>
-            {`数据按天从运单与路由记录入库（T+1），最新 ${META.range.end}${
-              META.hiveThrough && META.hiveThrough > META.range.end
-                ? `（已入库至 ${META.hiveThrough}，该批车当日无任务，看板停在上一个有任务日）`
-                : ""
-            }。平台侧「数据回传失败 / 车端文件不存在」属车端采集通道的通知，不计入本看板，也不会影响下方任何数值。`}
+            {isRealtime
+              ? `${REALTIME_META.generatedAt.slice(5, 19)} 实时拉取：任务一结束即可看到里程与点位，不必等 T+1（口径与正式入库数据完全一致）。次日入库后会以正式数据覆盖同一行。`
+              : `数据按天从运单与路由记录入库（T+1），最新 ${META.range.end}${
+                  META.hiveThrough && META.hiveThrough > META.range.end
+                    ? `（已入库至 ${META.hiveThrough}，该批车当日无任务，看板停在上一个有任务日）`
+                    : ""
+                }。平台「快速上传任务上传失败 / 车端文件不存在」属车端训练数据回传通知，不计入本看板，也不会影响下方任何数值。`}
           </span>
         </p>
 

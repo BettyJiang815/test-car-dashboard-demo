@@ -1,11 +1,15 @@
 import { DAILY as RAW_DAILY, CARS, META } from "@/data/metrics";
+import { TODAY } from "@/data/today";
+
+/** 保留 1 位小数 */
+export const round1 = (n) => Math.round((n || 0) * 10) / 10;
 
 /**
  * 原始紧凑行 -> 对象
  * [date, car, tasks, drivingMin, firstStart, lastEnd, km, points, sdKm, sdPoints]
  * sdKm / sdPoints 为无图段口径（RS fusionRouteSegments 中 mapType=MAPLESS_WITH_SD_DATA）
  */
-export const DAILY = RAW_DAILY.map(
+const HIST = RAW_DAILY.map(
   ([date, car, tasks, drivingMin, firstStart, lastEnd, km, points, sdKm, sdPoints]) => ({
     date,
     car,
@@ -20,8 +24,40 @@ export const DAILY = RAW_DAILY.map(
   }),
 );
 
-/** 保留 1 位小数 */
-export const round1 = (n) => Math.round((n || 0) * 10) / 10;
+/** 今日实时数据（scripts/realtime.py 生成）：当天任务结束即可见，不等 T+1 */
+export const REALTIME_META =
+  TODAY && TODAY.date && Array.isArray(TODAY.rows) && TODAY.rows.length
+    ? { date: TODAY.date, generatedAt: TODAY.generatedAt, activeCars: TODAY.rows.filter((r) => r.tasks > 0).length }
+    : null;
+
+const RT_ROWS = (REALTIME_META ? TODAY.rows : []).map((r) => ({
+  date: TODAY.date,
+  car: r.car,
+  tasks: r.tasks || 0,
+  drivingMin: round1(r.drivingMin),
+  firstStart: r.firstStart || 0,
+  lastEnd: r.lastEnd || 0,
+  km: round1(r.km),
+  points: r.points || 0,
+  sdKm: round1(r.sdKm),
+  sdPoints: r.sdPoints || 0,
+  realtime: true,
+}));
+
+/** 合并：同一天同一台车以实时行为准（T+1 后正式入库行会覆盖实时行） */
+export const DAILY = (() => {
+  if (!RT_ROWS.length) return HIST;
+  const rtKey = new Set(RT_ROWS.map((r) => `${r.date}|${r.car}`));
+  return [...HIST.filter((r) => !rtKey.has(`${r.date}|${r.car}`)), ...RT_ROWS].sort((a, b) =>
+    a.date === b.date ? a.car.localeCompare(b.car) : a.date.localeCompare(b.date),
+  );
+})();
+
+/** 有数据的日期（倒序，首项为最新） */
+export const AVAILABLE_DAYS = [...new Set(DAILY.map((r) => r.date))].sort().reverse();
+
+/** 看板默认停留的日期：优先「今天实时」，否则最后一个有任务日 */
+export const DATA_END = AVAILABLE_DAYS[0] || META.range.end;
 
 /** 分钟 -> 小时（1 位小数） */
 export const toHours = (min) => round1((min || 0) / 60);
@@ -135,7 +171,7 @@ export const kpiOf = (rows, totalCars) => {
   const points = rows.reduce((s, r) => s + (r.points || 0), 0);
   const sdKm = rows.reduce((s, r) => s + (r.sdKm || 0), 0);
   const sdPoints = rows.reduce((s, r) => s + (r.sdPoints || 0), 0);
-  const active = new Set(rows.map((r) => r.car)).size;
+  const active = new Set(rows.filter((r) => r.tasks > 0).map((r) => r.car)).size;
   return {
     active,
     totalCars,
