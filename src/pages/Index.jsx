@@ -280,6 +280,8 @@ const Index = () => {
 
   const todayRows = rows.filter((r) => r.date === lastDate);
   const todayKpi = kpiOf(todayRows, visibleCars.length);
+  // 当日无任务的车：KPI 卡片上直接点名，不要只给个数
+  const idleCars = visibleCars.filter((c) => !todayRows.some((r) => r.car === c && r.tasks > 0));
   const prevKpi = kpiOf(prevDate ? rows.filter((r) => r.date === prevDate) : [], visibleCars.length);
   const allKpi = kpiOf(rows, visibleCars.length);
 
@@ -361,7 +363,15 @@ const Index = () => {
               className="inline-flex cursor-help items-center gap-1.5 rounded-full bg-white border border-slate-200 px-3 py-1.5"
             >
               <span className="h-1.5 w-1.5 rounded-full bg-[#12B76A]" />
-              数据更新 {META.generatedAt}
+              数据至 {META.range.end}
+              {META.hiveThrough && META.hiveThrough > META.range.end ? (
+                <>
+                  <span className="text-slate-300">·</span>
+                  <span className="text-slate-500">{META.hiveThrough.slice(5)} 无任务</span>
+                </>
+              ) : null}
+              <span className="text-slate-300">·</span>
+              更新 {META.generatedAt.replace(/^\d{4}-/, "")}
             </span>
           </div>
         </header>
@@ -373,7 +383,23 @@ const Index = () => {
             label={`${fmtDay(lastDate)} 出车车辆`}
             value={`${todayKpi.active}`}
             unit={`/ ${todayKpi.totalCars} 台`}
-            sub={todayKpi.active === todayKpi.totalCars ? "全部在线" : `${todayKpi.totalCars - todayKpi.active} 台当日无任务`}
+            sub={
+              todayKpi.active === todayKpi.totalCars ? (
+                "全部在线"
+              ) : (
+                <span className="block leading-snug" title={`${idleCars.length} 台当日无任务：${idleCars.join("、")}`}>
+                  {idleCars.length} 台无任务：
+                  <span className="inline-flex flex-wrap gap-x-0.5 align-bottom">
+                    {idleCars.map((c, i) => (
+                      <span key={c} className="whitespace-nowrap">
+                        {c}
+                        {i < idleCars.length - 1 ? "、" : ""}
+                      </span>
+                    ))}
+                  </span>
+                </span>
+              )
+            }
           />
           <KpiCard
             icon={Clock3}
@@ -411,7 +437,11 @@ const Index = () => {
         <p className="mb-4 flex items-start gap-1.5 text-[11px] leading-relaxed text-slate-400">
           <Info className="mt-0.5 h-3 w-3 shrink-0" />
           <span>
-            数据按天从运单与路由记录入库（最新 {lastDate}）。平台侧「数据回传失败 / 车端文件不存在」属车端采集通道的通知，不计入本看板，也不会影响下方任何数值。
+            {`数据按天从运单与路由记录入库（T+1），最新 ${META.range.end}${
+              META.hiveThrough && META.hiveThrough > META.range.end
+                ? `（已入库至 ${META.hiveThrough}，该批车当日无任务，看板停在上一个有任务日）`
+                : ""
+            }。平台侧「数据回传失败 / 车端文件不存在」属车端采集通道的通知，不计入本看板，也不会影响下方任何数值。`}
           </span>
         </p>
 
