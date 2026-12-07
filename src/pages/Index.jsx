@@ -7,6 +7,7 @@ import {
   Clock3,
   ExternalLink,
   Gauge,
+  Info,
   MapPin,
   Route,
   TrendingUp,
@@ -355,7 +356,10 @@ const Index = () => {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white border border-slate-200 px-3 py-1.5">
+            <span
+              title="数据按天从运单与路由记录入库。平台侧「数据回传失败 / 车端文件不存在」属于车端采集通道的通知，不计入本看板。"
+              className="inline-flex cursor-help items-center gap-1.5 rounded-full bg-white border border-slate-200 px-3 py-1.5"
+            >
               <span className="h-1.5 w-1.5 rounded-full bg-[#12B76A]" />
               数据更新 {META.generatedAt}
             </span>
@@ -402,6 +406,14 @@ const Index = () => {
             sub={hasPrev ? `较前一日 ${deltaTasks >= 0 ? "+" : ""}${deltaTasks} 趟` : `${spanDays} 天内无对比日`}
           />
         </div>
+
+        {/* 口径说明：把「平台回传通知」与「看板数据」分开，避免误判为看板故障 */}
+        <p className="mb-4 flex items-start gap-1.5 text-[11px] leading-relaxed text-slate-400">
+          <Info className="mt-0.5 h-3 w-3 shrink-0" />
+          <span>
+            数据按天从运单与路由记录入库（最新 {lastDate}）。平台侧「数据回传失败 / 车端文件不存在」属车端采集通道的通知，不计入本看板，也不会影响下方任何数值。
+          </span>
+        </p>
 
         {/* 车辆汇总表：一眼看全 */}
         <Card className="rounded-2xl border-slate-200/80 bg-white overflow-hidden mb-6">
