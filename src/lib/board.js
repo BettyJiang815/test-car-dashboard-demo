@@ -57,7 +57,10 @@ export const DAILY = (() => {
 export const AVAILABLE_DAYS = [...new Set(DAILY.map((r) => r.date))].sort().reverse();
 
 /** 看板默认停留的日期：优先「今天实时」，否则最后一个有任务日 */
-export const DATA_END = AVAILABLE_DAYS[0] || META.range.end;
+export const DATA_END =
+  AVAILABLE_DAYS.find((d) => DAILY.some((r) => r.date === d && r.tasks > 0)) ||
+  AVAILABLE_DAYS[0] ||
+  META.range.end;
 
 /** 分钟 -> 小时（1 位小数） */
 export const toHours = (min) => round1((min || 0) / 60);
