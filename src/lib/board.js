@@ -34,6 +34,7 @@ const RT_ROWS = (REALTIME_META ? TODAY.rows : []).map((r) => ({
   date: TODAY.date,
   car: r.car,
   tasks: r.tasks || 0,
+  allTasks: r.allTasks || 0,
   drivingMin: round1(r.drivingMin),
   firstStart: r.firstStart || 0,
   lastEnd: r.lastEnd || 0,

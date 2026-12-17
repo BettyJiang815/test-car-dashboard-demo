@@ -285,6 +285,11 @@ const Index = () => {
   const todayKpi = kpiOf(todayRows, visibleCars.length);
   // 当日无任务的车：KPI 卡片上直接点名，不要只给个数
   const idleCars = visibleCars.filter((c) => !todayRows.some((r) => r.car === c && r.tasks > 0));
+  // 有任务记录但无行驶路由（如事故处理等非行车任务）的条数：不计入趟数，但点名时提醒一句，避免看着像漏数据
+  const nonDrivingTasks = (car) => {
+    const r = todayRows.find((x) => x.car === car);
+    return r ? Math.max(0, (r.allTasks || 0) - (r.tasks || 0)) : 0;
+  };
   const prevKpi = kpiOf(prevDate ? rows.filter((r) => r.date === prevDate) : [], visibleCars.length);
   const allKpi = kpiOf(rows, visibleCars.length);
 
@@ -305,6 +310,7 @@ const Index = () => {
           sdPoints: s ? s.sdPoints : 0,
           tasks: s ? s.tasks : 0,
           hours: s ? s.hours : 0,
+          minutes: s ? s.minutes : 0,
           days: s ? s.days : 0,
           avgSdKm: s ? s.avgSdKm : 0,
           km: s ? s.km : 0,
@@ -426,6 +432,7 @@ const Index = () => {
                     {idleCars.map((c, i) => (
                       <span key={c} className="whitespace-nowrap">
                         {c}
+                        {nonDrivingTasks(c) > 0 ? `（另有 ${nonDrivingTasks(c)} 条非行车任务）` : ""}
                         {i < idleCars.length - 1 ? "、" : ""}
                       </span>
                     ))}
@@ -581,7 +588,7 @@ const Index = () => {
                     <TableCell className="text-right tabular-nums text-slate-500">{c.sdRatio}%</TableCell>
                     <TableCell className="text-right tabular-nums text-slate-600">{c.tasks}</TableCell>
                     <TableCell className="text-right tabular-nums text-slate-600">
-                      {c.hours > 0 && c.hours < 0.1 ? "<0.1" : c.hours} h
+                      {c.minutes > 0 && c.hours < 0.1 ? "<0.1" : c.hours} h
                     </TableCell>
                     <TableCell className="text-right tabular-nums text-slate-400">{c.km} km</TableCell>
                   </TableRow>
