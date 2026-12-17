@@ -47,8 +47,9 @@ const RT_ROWS = (REALTIME_META ? TODAY.rows : []).map((r) => ({
 /** 合并：同一天同一台车以实时行为准（T+1 后正式入库行会覆盖实时行） */
 export const DAILY = (() => {
   if (!RT_ROWS.length) return HIST;
-  const rtKey = new Set(RT_ROWS.map((r) => `${r.date}|${r.car}`));
-  return [...HIST.filter((r) => !rtKey.has(`${r.date}|${r.car}`)), ...RT_ROWS].sort((a, b) =>
+  // 实时只负责「今天」：历史日期一律以正式入库为准（否则实时万一拉挂了写 0，会把同一天的正数行盖掉）。
+  const rtDate = TODAY.date;
+  return [...HIST.filter((r) => r.date !== rtDate), ...RT_ROWS].sort((a, b) =>
     a.date === b.date ? a.car.localeCompare(b.car) : a.date.localeCompare(b.date),
   );
 })();
@@ -56,7 +57,7 @@ export const DAILY = (() => {
 /** 有数据的日期（倒序，首项为最新） */
 export const AVAILABLE_DAYS = [...new Set(DAILY.map((r) => r.date))].sort().reverse();
 
-/** 看板默认停留的日期：优先「今天实时」，否则最后一个有任务日 */
+/** 看板默认停留的日期：最近「有任务」的一天（早上还没发车时，不会一进来就是空表） */
 export const DATA_END =
   AVAILABLE_DAYS.find((d) => DAILY.some((r) => r.date === d && r.tasks > 0)) ||
   AVAILABLE_DAYS[0] ||
