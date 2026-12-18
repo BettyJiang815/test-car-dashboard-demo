@@ -58,6 +58,8 @@
 
 `src/data/metrics.js` 导出三个常量，数据以紧凑二维数组存储，构建时无需后端。
 
+> 演示版是**静态快照**（`src/data/today.js` 固定为 `TODAY = null`，真实车号的实时数据不进公开仓）；完整版另有一份当日实时层 `TODAY`（T+0，任务结束即可见），每 5 分钟自动抓取并重新部署，次日以 T+1 入库数据为准。
+
 ```js
 // 车辆档案
 CARS = [{ name, type, city, park, plate, driver, purpose, group, vin }, ...]
@@ -70,6 +72,9 @@ DAILY = [
 
 // 元信息：生成时间、数据日期范围、无图口径说明
 META = { generatedAt, range: { start, end }, demo, sdSource }
+
+// 实时层：公开演示版固定为 null
+TODAY = null
 ```
 
 `src/lib/board.js` 是纯函数层，负责行解包、日期聚合、按车汇总、KPI 计算，不依赖 React，可单独测试。
