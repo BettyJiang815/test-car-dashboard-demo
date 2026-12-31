@@ -30,17 +30,17 @@
 
 ### 无图里程 `sdKm`
 
-云端路由返回的融合分段（`fusionRouteSegments`）中，标记为无图段（`mapType = MAPLESS_WITH_SD_DATA`）的分段，按分段折线顶点逐点累加欧氏距离，得到该段的公里数；单任务内所有无图段求和，按车按天累计。
+云端路由摘要 `routeSummary.fusionRouteInfo` 里给出每段路的类型（`routeType`）和长度（`routeLength`），把属于无图段的类型——`SD`、`SD_LINK`、`GUIDELINE`、`MAPLESS_WITH_SD_DATA`、`MAPLESS_WITH_GUIDELINE`——的长度相加，得到该任务的公里数；单任务多段求和，按车按天累计。口径与内部的无图点位规划脚本 `sd_station_planner.py` 一致。
 
+- 无图段类型有 5 种（摘要里 `GUIDELINE` / `SD_LINK` 都算无图段），不是只看 `MAPLESS_WITH_SD_DATA`
 - 一个任务可能包含多段无图（起点站内、途中、终点前），**全部都计入**
-- 折线是抽稀后的顶点序列，累加长度略小于真实道路长度（通常在 1% 以内）
-- 分母「全部里程」为任务路由长度；路由缺失时退回导航距离
+- 长度直接取路由返回的分段长度，不用抽稀折线去估算；分母「全部里程」也是路由长度
 
 ### 无图点位 `sdPoints`
 
-**终点落在无图段上**的任务，取其终点站点 ID，按车按天去重计数。
+**终点站位于无图地图区（站点接口 `inSdMap = true`）**的任务，取其终点站点 ID，按车按天去重计数。
 
-- 判定依据是分段上的 `stopType = DESTINATION`
+- 判定依据是 route-manager 站点接口返回的 `inSdMap` 字段，而不是「终点前有一段无图」
 - 按站点 ID 去重，不按经纬度，因此不受坐标偏移影响
 - 只统计终点侧：途经无图但终点在有图区的任务不计入点位（但里程仍计入 `sdKm`）
 
